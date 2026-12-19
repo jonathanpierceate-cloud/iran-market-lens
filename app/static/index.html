@@ -12,7 +12,7 @@
   <title>AliVest | تحلیل سرمایه‌گذاری</title>
   <link rel="stylesheet" href="/static/app.css?v=market-summary-period-20261011">
   <link rel="stylesheet" href="/static/analysis.css?v=update-4-2-20261016">
-  <link rel="stylesheet" href="/static/design.css?v=ranked-loading-eta-20261106-1">
+  <link rel="stylesheet" href="/static/design.css?v=search-only-analysis-20261219-1">
 </head>
 <body>
   <div class="app-shell">
@@ -24,8 +24,6 @@
       <nav class="nav-list" aria-label="ناوبری اصلی">
         <button class="nav-item active" data-view="overview"><span class="nav-icon">◫</span>داشبورد</button>
         <button class="nav-item" data-view="watchlist"><span class="nav-icon">◎</span>دیده‌بان</button>
-        <button class="nav-item" data-view="funds"><span class="nav-icon">▤</span>صندوق‌ها</button>
-        <button class="nav-item" data-view="stocks"><span class="nav-icon">▥</span>سهام</button>
       </nav>
       <div class="workspace-label second-label">مدیریت</div>
       <nav class="nav-list">
@@ -50,7 +48,7 @@
               <option value="long" selected>میان‌مدت</option>
             </select>
           </div>
-          <label class="global-search"><span>⌕</span><input id="global-search" type="search" placeholder="جستجوی صندوق یا نماد…" autocomplete="off"><kbd>⌘ K</kbd></label>
+          <label class="global-search"><span>⌕</span><input id="global-search" type="search" placeholder="جستجوی نماد برای مشاهده تحلیل…" autocomplete="off"><kbd>⌘ K</kbd></label>
           <button class="icon-button" id="theme-toggle" title="تغییر تم" aria-label="تغییر تم">◐</button>
           <button class="icon-button" id="refresh-button" title="به‌روزرسانی داده‌ها" aria-label="به‌روزرسانی">⟳</button>
           <div class="clock-block"><span class="clock-pulse"></span><span id="clock">—</span></div>
