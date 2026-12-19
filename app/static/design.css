@@ -1835,3 +1835,14 @@ body.light-mode #view-funds .fund-type-chip { color: #536675; }
 /* Keep long purchase labels inside their own table cell. */
 #view-funds .fund-purchase-assessment { width: 100%; min-width: 0; justify-items: stretch; }
 #view-funds .fund-purchase-chip { box-sizing: border-box; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+/* Keep fund and stock data available to the global symbol search while removing their standalone explorer pages. */
+#view-funds > :not(#fund-detail),
+#view-stocks > :not(#stock-detail) {
+  display: none !important;
+}
+
+#view-funds > #fund-detail:not(.hidden),
+#view-stocks > #stock-detail:not(.hidden) {
+  display: block;
+  margin-top: 0;
+}
