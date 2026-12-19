@@ -1375,21 +1375,12 @@ def _watchlist_find_fund(identifier: str) -> dict[str, Any] | None:
 
 
 _DEFAULT_WATCHLIST_ITEMS = [
-    ("آلتون", 7000, 75197),
-    ("دارونو", 3500, 34822),
-    ("سینرژی", 1000, 63651),
-    ("آگاس", 100, 460104),
-    ("متال", 2000, 40915),
-    ("اهرم", 1500, 76341),
+    ("عیار", 500, 672682),
+    ("همسنگ", 5000, 35308),
 ]
-_LEGACY_WATCHLIST_SYMBOLS = {"سبزآبنوس", "تکپاد"}
 _WATCHLIST_DISPLAY_BY_ASSET_ID = {
-    "22820": "آلتون",
-    "35665": "دارونو",
-    "35129": "سینرژی",
-    "820": "آگاس",
-    "25249": "متال",
-    "18335": "اهرم",
+    "4475": "عیار",
+    "44278": "همسنگ",
 }
 _DEFAULT_WATCHLIST_ASSET_ID_BY_SYMBOL = {
     symbol: asset_id for asset_id, symbol in _WATCHLIST_DISPLAY_BY_ASSET_ID.items()
@@ -1436,51 +1427,17 @@ def _seed_default_watchlist() -> None:
                     existing = record
                     break
         if existing and existing["fund_key"] != target_key:
-            old_key = existing["fund_key"]
-            record = db.add_watchlist_item(target_key)
-            saved_units = existing.get("units")
-            saved_break_even = existing.get("break_even_price")
-            if symbol == "آلتون" and (saved_units, saved_break_even) == (6000, 73837):
-                saved_units, saved_break_even = units, break_even_price
-            if symbol == "اهرم":
-                saved_units, saved_break_even = units, break_even_price
-            if target_asset_id == "25249":
-                saved_units, saved_break_even = units, break_even_price
-            db.update_watchlist_item(target_key, {
-                "units": saved_units,
-                "break_even_price": saved_break_even,
-            })
-            db.remove_watchlist_item(old_key)
-            existing = {**record, "fund_key": target_key}
-            records = [row for row in records if row["fund_key"] != old_key]
-            records.append(existing)
-        elif existing:
-            # Keep saved values exactly as entered, including an intentional blank.
-            if symbol == "آلتون" and (existing.get("units"), existing.get("break_even_price")) == (6000, 73837):
-                db.update_watchlist_item(target_key, {"units": units, "break_even_price": break_even_price})
-            elif symbol == "اهرم" and (existing.get("units"), existing.get("break_even_price")) != (units, break_even_price):
-                db.update_watchlist_item(target_key, {"units": units, "break_even_price": break_even_price})
-            elif target_asset_id == "25249" and (existing.get("units"), existing.get("break_even_price")) != (units, break_even_price):
-                db.update_watchlist_item(target_key, {"units": units, "break_even_price": break_even_price})
-        else:
-            record = db.add_watchlist_item(target_key)
-            db.update_watchlist_item(target_key, {"units": units, "break_even_price": break_even_price})
-            records.append({**record, "units": units, "break_even_price": break_even_price})
+            db.remove_watchlist_item(existing["fund_key"])
+        record = db.add_watchlist_item(target_key)
+        db.update_watchlist_item(target_key, {"units": units, "break_even_price": break_even_price})
+        records = [row for row in records if row["fund_key"] not in {target_key, existing["fund_key"] if existing else target_key}]
+        records.append({**record, "fund_key": target_key, "units": units, "break_even_price": break_even_price})
 
-    # Remove the two rows that were seeded by the previous default portfolio.
+    # This watchlist is a fixed two-symbol portfolio; remove all prior rows.
     for record in list(records):
         if record["fund_key"] in desired_keys:
             continue
-        saved_fund = db.get_fund(record["fund_key"])
-        raw = saved_fund.get("raw") if isinstance(saved_fund, dict) else {}
-        saved_symbols = {
-            record["fund_key"].removeprefix("manual:"),
-            saved_fund.get("symbol") if saved_fund else None,
-            saved_fund.get("name") if saved_fund else None,
-            raw.get("trade_symbol"),
-        }
-        if _LEGACY_WATCHLIST_SYMBOLS.intersection(saved_symbols):
-            db.remove_watchlist_item(record["fund_key"])
+        db.remove_watchlist_item(record["fund_key"])
 
 def _watchlist_levels(indicator_data: dict[str, Any] | None,
                       price: float | None) -> dict[str, list[dict[str, Any]]]:
