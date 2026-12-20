@@ -2335,6 +2335,7 @@
     const advances = records.filter((row) => row.closePct > 0).length;
     const declines = records.filter((row) => row.closePct < 0).length;
     const netFlow = records.reduce((sum, row) => sum + (row.buyVolume - row.sellVolume) * row.last / 10, 0);
+    const tradedValue = records.reduce((sum, row) => sum + row.volume * row.last / 10, 0);
     const summary = $("#forecast-summary");
     summary.innerHTML = [
       ["شاخص کل", indexValue == null ? "—" : nf.format(indexValue)],
@@ -2343,12 +2344,17 @@
       ["زمان دریافت", data.fetched_at ? dates.format(new Date(data.fetched_at)) : "—"],
     ].map(([label, value]) => `<article class="forecast-stat"><span>${label}</span><b>${value}</b></article>`).join("");
     const difference = demand.length - supply.length;
-    const direction = difference > 0 ? "bullish" : difference < 0 ? "bearish" : "neutral";
-    const title = difference > 0 ? "گرایش صعودی؛ فشار تقاضا بیشتر است" : difference < 0 ? "گرایش نزولی؛ فشار عرضه بیشتر است" : "بازار متعادل؛ فشار خرید و فروش برابر است";
+    const pressureBias = Math.max(-100, Math.min(100, difference / Math.max(1, records.length) * 100));
+    const breadthBias = (advances + declines) ? (advances - declines) / (advances + declines) * 100 : 0;
+    const flowBias = tradedValue ? Math.max(-100, Math.min(100, netFlow / tradedValue * 100)) : 0;
+    const directionScore = pressureBias * .45 + breadthBias * .35 + flowBias * .20;
+    const direction = directionScore >= 10 ? "bullish" : directionScore <= -10 ? "bearish" : "neutral";
+    const title = direction === "bullish" ? "گرایش صعودی؛ کفهٔ تقاضا سنگین‌تر است" : direction === "bearish" ? "گرایش نزولی؛ کفهٔ عرضه سنگین‌تر است" : "گرایش متعادل؛ نشانه‌ها هم‌جهت نیستند";
     const flowText = `خالص خرید حقیقی برآوردی: ${netFlow >= 0 ? "+" : ""}${nf.format(netFlow / 1_000_000_000)} میلیارد تومان`;
+    const scoreText = `امتیاز سوگیری ${directionScore >= 0 ? "+" : ""}${num(directionScore, 1)} از ۱۰۰`;
     const marketDate = overview.marketActivityDEven ? String(overview.marketActivityDEven) : "آخرین جلسهٔ ثبت‌شده";
     $("#forecast-outlook").className = `panel forecast-outlook ${direction}`;
-    $("#forecast-outlook").innerHTML = `<div class="forecast-outlook-mark">${direction === "bullish" ? "↗" : direction === "bearish" ? "↘" : "↔"}</div><div><span class="panel-kicker">برآورد جلسهٔ بعد · ${esc(marketDate)}</span><h2>${title}</h2><p>فشار تقاضا در ${nf.format(demand.length)} نماد و فشار عرضه در ${nf.format(supply.length)} نماد دیده شد؛ ${flowText}. ${nf.format(advances)} نماد مثبت و ${nf.format(declines)} نماد منفی بسته شدند.</p></div>`;
+    $("#forecast-outlook").innerHTML = `<div class="forecast-outlook-mark">${direction === "bullish" ? "↗" : direction === "bearish" ? "↘" : "↔"}</div><div><span class="panel-kicker">برآورد جلسهٔ بعد · ${esc(marketDate)}</span><h2>${title}</h2><p>${scoreText}. فشار تقاضا در ${nf.format(demand.length)} نماد و فشار عرضه در ${nf.format(supply.length)} نماد دیده شد؛ ${flowText}. ${nf.format(advances)} نماد مثبت و ${nf.format(declines)} نماد منفی بسته شدند.</p></div>`;
     $("#forecast-demand-count").textContent = nf.format(demand.length);
     $("#forecast-supply-count").textContent = nf.format(supply.length);
     $("#forecast-demand-table").innerHTML = forecastRows(demand, "demand");
