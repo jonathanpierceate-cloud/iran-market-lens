@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="fa">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body>
+<script>
+(() => {
+  const channel = "alivest-tsetmc-forecast";
+  const api = "https://cdn.tsetmc.com/api";
+  let timer = 0;
+  let running = false;
+  let busy = false;
+
+  function send(type, payload) {
+    window.parent.postMessage({ channel, type, payload }, location.origin);
+  }
+
+  function arrayAt(data, keys) {
+    for (const key of keys) if (Array.isArray(data && data[key])) return data[key];
+    return Array.isArray(data) ? data : [];
+  }
+
+  async function fetchJson(url) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch(url, { method: "GET", mode: "cors", credentials: "omit", cache: "no-store", signal: controller.signal });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return await response.json();
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  async function refresh() {
+    if (!running || busy) return;
+    busy = true;
+    const params = new URLSearchParams({ market: "0", withBestLimits: "true", hEven: "0", RefID: "0" });
+    for (let i = 0; i < 9; i++) params.set(`paperTypes[${i}]`, String(i + 1));
+    const urls = {
+      watch: `${api}/ClosingPrice/GetMarketWatch?${params.toString()}`,
+      clients: `${api}/ClientType/GetClientTypeAll`,
+      indexes: `${api}/Index/GetIndexB1LastAll/SelectedIndexes/1`,
+      overview: `${api}/MarketData/GetMarketOverview/1`
+    };
+    try {
+      const entries = await Promise.all(Object.entries(urls).map(async ([key, url]) => {
+        try { return [key, await fetchJson(url), null]; }
+        catch (error) { return [key, null, String(error?.message || error)]; }
+      }));
+      if (!running) return;
+      const raw = Object.fromEntries(entries.map(([key, value]) => [key, value]));
+      const errors = Object.fromEntries(entries.filter(([, , error]) => error).map(([key, , error]) => [key, error]));
+      const market = arrayAt(raw.watch, ["marketwatch", "marketWatch", "marketWatchDto"])
+        .filter(row => [300, 303, 305].includes(Number(row.yVal)));
+      const codes = new Set(market.map(row => String(row.insCode)));
+      const clients = arrayAt(raw.clients, ["clientTypeAllDto", "clientTypeAll"])
+        .filter(row => codes.has(String(row.insCode)))
+        .map(row => ({ insCode: row.insCode, buy_I_Volume: row.buy_I_Volume, buy_CountI: row.buy_CountI,
+          sell_I_Volume: row.sell_I_Volume, sell_CountI: row.sell_CountI }));
+      const watchRows = market.map(row => ({
+        insCode: row.insCode, lva: row.lva, lVal18AFC: row.lVal18AFC, yVal: row.yVal,
+        pdv: row.pdv, pcl: row.pcl, py: row.py, qtj: row.qtj, bv: row.bv, ztt: row.ztt,
+        pMax: row.pMax, pMin: row.pMin,
+        blDs: Array.isArray(row.blDs) ? row.blDs.slice(0, 1).map(book => ({ qmd: book.qmd, qmo: book.qmo })) : []
+      }));
+      const indexRows = arrayAt(raw.indexes, ["indexB1", "indexB1LastAll"]);
+      const overview = raw.overview?.marketOverview || {};
+      send("data", {
+        primary: { watch: { marketwatch: watchRows }, clients: { clientTypeAllDto: clients },
+          indexes: { indexB1: indexRows }, overview: { marketOverview: {
+            marketActivityDEven: overview.marketActivityDEven,
+            indexLastValue: overview.indexLastValue, indexChange: overview.indexChange
+          } } },
+        errors, fetched_at: new Date().toISOString()
+      });
+    } catch (error) {
+      send("data", { primary: null, errors: { browser: String(error?.message || error) }, fetched_at: new Date().toISOString() });
+    } finally {
+      busy = false;
+    }
+  }
+
+  window.addEventListener("message", event => {
+    if (event.origin !== location.origin || event.source !== window.parent || event.data?.channel !== channel) return;
+    if (event.data.command === "start") {
+      running = true;
+      refresh();
+      if (!timer) timer = setInterval(refresh, 60000);
+    } else if (event.data.command === "refresh") {
+      running = true;
+      refresh();
+      if (!timer) timer = setInterval(refresh, 60000);
+    } else if (event.data.command === "stop") {
+      running = false;
+      clearInterval(timer);
+      timer = 0;
+    }
+  });
+  send("ready");
+})();
+</script>
+</body>
+</html>
