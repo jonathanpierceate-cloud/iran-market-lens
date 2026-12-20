@@ -1846,3 +1846,61 @@ body.light-mode #view-funds .fund-type-chip { color: #536675; }
   display: block;
   margin-top: 0;
 }
+
+#view-forecast .forecast-source-note,
+#view-forecast .forecast-disclaimer,
+#view-forecast .forecast-filter-caption { color: var(--muted); font-size: 12px; line-height: 1.8; }
+#view-forecast .forecast-source-note { margin: -13px 2px 13px; }
+#view-forecast .forecast-source-note a { color: #80b6e8; }
+#view-forecast .forecast-summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+#view-forecast .forecast-stat { display: grid; gap: 7px; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(16, 30, 42, .76); }
+#view-forecast .forecast-stat span { color: var(--muted); font-size: 12px; }
+#view-forecast .forecast-stat b { overflow: hidden; color: var(--text); font: 700 18px 'DM Mono', monospace; text-overflow: ellipsis; white-space: nowrap; }
+#view-forecast .forecast-stat:last-child b { font-size: 13px; }
+#view-forecast .forecast-status { color: var(--muted); font-size: 12px; }
+#view-forecast .forecast-outlook { display: flex; align-items: center; gap: 15px; margin-bottom: 12px; border-color: rgba(128, 151, 168, .3); }
+#view-forecast .forecast-outlook-mark { display: grid; flex: 0 0 48px; width: 48px; height: 48px; place-items: center; border: 1px solid var(--line); border-radius: 14px; color: #d9c37c; font-size: 25px; }
+#view-forecast .forecast-outlook h2 { margin: 1px 0 4px; font-size: 19px; }
+#view-forecast .forecast-outlook p { color: var(--muted); font-size: 12px; line-height: 1.8; }
+#view-forecast .forecast-outlook.bullish { border-color: rgba(31, 193, 148, .38); }
+#view-forecast .forecast-outlook.bullish .forecast-outlook-mark { color: #19c79a; }
+#view-forecast .forecast-outlook.bearish { border-color: rgba(239, 105, 120, .38); }
+#view-forecast .forecast-outlook.bearish .forecast-outlook-mark { color: #f06478; }
+#view-forecast .forecast-filters { margin-bottom: 12px; }
+#view-forecast .forecast-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+#view-forecast .forecast-section-heading h2 { font-size: 15px; }
+#view-forecast .forecast-filter-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+#view-forecast .forecast-filter-grid label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; }
+#view-forecast .forecast-filter-grid input { box-sizing: border-box; width: 100%; min-width: 0; height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: rgba(9, 19, 27, .55); color: var(--text); font: 600 14px 'DM Mono', monospace; }
+#view-forecast .forecast-filter-caption { margin-top: 10px; }
+#view-forecast .forecast-pressure-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+#view-forecast .forecast-pressure-card .forecast-section-heading > b { color: #1ac79a; font: 700 20px 'DM Mono', monospace; }
+#view-forecast .forecast-pressure-card.supply .forecast-section-heading > b { color: #f06478; }
+#view-forecast .forecast-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+#view-forecast .forecast-table th, #view-forecast .forecast-table td { padding: 9px 7px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+#view-forecast .forecast-table th { color: var(--muted); font-weight: 500; }
+#view-forecast .forecast-table td { color: var(--text); }
+#view-forecast .forecast-table td:first-child { min-width: 82px; }
+#view-forecast .forecast-table td:first-child strong, #view-forecast .forecast-table td:first-child small { display: block; }
+#view-forecast .forecast-table td:first-child small, #view-forecast .forecast-table-more { color: var(--muted); font-size: 10px; }
+#view-forecast .forecast-table .positive { color: #18c79a; }
+#view-forecast .forecast-table .negative { color: #f06478; }
+#view-forecast .forecast-table-more { display: block; margin-top: 8px; }
+#view-forecast .forecast-disclaimer { margin: 12px 2px 0; }
+#view-forecast .tsetmc-feed-frame { position: absolute; width: 1px; height: 1px; border: 0; opacity: 0; pointer-events: none; }
+body.light-mode #view-forecast .forecast-stat { border-color: #d8e3e8; background: rgba(255, 255, 255, .8); }
+body.light-mode #view-forecast .forecast-filter-grid input { border-color: #d8e3e8; background: #fff; color: #25384c; }
+@media (max-width: 850px) {
+  #view-forecast .forecast-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #view-forecast .forecast-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #view-forecast .forecast-pressure-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  #view-forecast .page-heading { align-items: flex-start; flex-direction: column; gap: 12px; }
+  #view-forecast .heading-actions { width: 100%; justify-content: space-between; }
+  #view-forecast .forecast-outlook { align-items: flex-start; padding: 14px; }
+  #view-forecast .forecast-outlook h2 { font-size: 16px; }
+  #view-forecast .forecast-pressure-card { padding: 13px 10px; }
+  #view-forecast .forecast-table { font-size: 11px; }
+  #view-forecast .forecast-table th, #view-forecast .forecast-table td { padding: 8px 4px; }
+}
