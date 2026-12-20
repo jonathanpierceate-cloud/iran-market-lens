@@ -12,7 +12,7 @@
   <title>AliVest | تحلیل سرمایه‌گذاری</title>
   <link rel="stylesheet" href="/static/app.css?v=market-summary-period-20261011">
   <link rel="stylesheet" href="/static/analysis.css?v=update-4-2-20261016">
-  <link rel="stylesheet" href="/static/design.css?v=search-only-analysis-20261219-1">
+  <link rel="stylesheet" href="/static/design.css?v=tsetmc-forecast-20261220-1">
 </head>
 <body>
   <div class="app-shell">
@@ -24,6 +24,7 @@
       <nav class="nav-list" aria-label="ناوبری اصلی">
         <button class="nav-item active" data-view="overview"><span class="nav-icon">◫</span>داشبورد</button>
         <button class="nav-item" data-view="watchlist"><span class="nav-icon">◎</span>دیده‌بان</button>
+        <button class="nav-item" data-view="forecast"><span class="nav-icon">↗</span>پیش‌بینی</button>
       </nav>
       <div class="workspace-label second-label">مدیریت</div>
       <nav class="nav-list">
@@ -167,6 +168,34 @@
         </div>
       </section>
 
+      <section class="view" id="view-forecast">
+        <div class="page-heading">
+          <div><div class="eyebrow"><span class="eyebrow-line"></span>پیش‌بینی بازار فردا</div><h1>تحلیل جهت بازار بورس</h1><p>برآورد جلسهٔ بعد بر پایهٔ دادهٔ دیده‌بان TSETMC و فیلتر فشار تقاضا و عرضه در پایان معاملات.</p></div>
+          <div class="heading-actions"><span class="forecast-status" id="forecast-status">در انتظار دریافت داده از TSETMC</span><button class="button button-primary" id="forecast-refresh" type="button"><span>⟳</span> دریافت تازه‌ترین داده</button></div>
+        </div>
+        <div class="forecast-source-note">منبع: <a href="https://www.tsetmc.com/" target="_blank" rel="noopener noreferrer">TSETMC</a> · داده مستقیماً از دیده‌بان بازار دریافت می‌شود.</div>
+        <div class="forecast-summary-grid" id="forecast-summary" aria-live="polite">
+          <article class="forecast-stat"><span>شاخص کل</span><b>—</b></article><article class="forecast-stat"><span>تغییر شاخص امروز</span><b>—</b></article><article class="forecast-stat"><span>نمادهای فعال</span><b>—</b></article><article class="forecast-stat"><span>زمان دریافت</span><b>—</b></article>
+        </div>
+        <article class="panel forecast-outlook" id="forecast-outlook"><div class="forecast-outlook-mark">↗</div><div><span class="panel-kicker">برآورد فیلترهای کمی</span><h2>در انتظار دادهٔ بازار</h2><p>پس از دریافت دیده‌بان، فشار خرید و فروش نمادها مقایسه می‌شود.</p></div></article>
+        <section class="panel forecast-filters">
+          <div class="forecast-section-heading"><div><span class="panel-kicker">فیلترنویسی بازار</span><h2>تنظیم شروط فشار خرید و فروش</h2></div><button type="button" class="button button-quiet" id="forecast-reset">بازنشانی فیلترها</button></div>
+          <div class="forecast-filter-grid">
+            <label>حداقل تعداد معامله<input id="forecast-min-trades" type="number" min="1" step="1" value="50"></label>
+            <label>حداقل قدرت خریدار/فروشنده<input id="forecast-min-power" type="number" min="0.1" step="0.1" value="1"></label>
+            <label>حداقل حجم ÷ حجم مبنا<input id="forecast-min-volume" type="number" min="0" step="0.1" value="1"></label>
+            <label>حداقل فاصلهٔ آخرین و پایانی (%)<input id="forecast-min-gap" type="number" min="0" step="0.1" value="1.5"></label>
+          </div>
+          <p class="forecast-filter-caption">فشار خرید: قدرت خریدار و حجم از مبنا عبور کرده باشد و آخرین قیمت از پایانی جلوتر باشد؛ یا نماد در صف خرید قفل باشد. فشار فروش با قدرت فروشنده و فاصلهٔ معکوس قیمت‌ها سنجیده می‌شود.</p>
+        </section>
+        <div class="forecast-pressure-grid">
+          <section class="panel forecast-pressure-card demand"><div class="forecast-section-heading"><div><span class="panel-kicker">سمت تقاضا</span><h2>نمادهای دارای فشار خرید</h2></div><b id="forecast-demand-count">۰</b></div><div class="forecast-table-wrap" id="forecast-demand-table"><div class="empty-state compact">در انتظار داده</div></div></section>
+          <section class="panel forecast-pressure-card supply"><div class="forecast-section-heading"><div><span class="panel-kicker">سمت عرضه</span><h2>نمادهای دارای فشار فروش</h2></div><b id="forecast-supply-count">۰</b></div><div class="forecast-table-wrap" id="forecast-supply-table"><div class="empty-state compact">در انتظار داده</div></div></section>
+        </div>
+        <p class="forecast-disclaimer">این برآورد، فیلتر آماری بر اساس آخرین دادهٔ قابل‌دریافت بازار است؛ پیش‌بینی قطعی یا توصیهٔ خرید و فروش نیست. تأخیر منبع، صف‌های معاملاتی، تعطیلی بازار و تغییر شرایط در جلسهٔ بعد می‌تواند نتیجه را عوض کند.</p>
+        <iframe id="tsetmc-forecast-feed" class="tsetmc-feed-frame" src="/static/tsetmc-feed.html" title="دریافت دادهٔ بازار از TSETMC" aria-hidden="true"></iframe>
+      </section>
+
       <section class="view" id="view-settings">
         <div class="page-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span>شخصی‌سازی</div><h1>تنظیمات</h1><p>تنظیمات محلی این مرورگر و راهنمای منابع داده.</p></div></div>
         <div class="settings-grid"><article class="panel settings-card"><span class="settings-icon">◐</span><h3>نمایش</h3><p>تم روشن یا تاریک پایانه.</p><div class="setting-row"><span>تم رابط</span><select id="settings-theme"><option value="dark">تاریک</option><option value="light">روشن</option></select></div><div class="setting-row"><span>زبان</span><b>فارسی · راست‌چین</b></div></article><article class="panel settings-card"><span class="settings-icon">⟳</span><h3>تازه‌سازی</h3><p>فاصله واکشی را از همین پایگاه تنظیم کن.</p><div class="setting-row"><span>فاصله واکشی</span><select id="settings-refresh-interval"><option value="300">۵ دقیقه</option><option value="900">۱۵ دقیقه</option><option value="3600">۱ ساعت</option><option value="21600">۶ ساعت</option></select></div><div class="setting-row"><span>فاصله فعال</span><b id="refresh-interval-label">?</b></div><button class="button button-quiet" id="save-refresh-interval" type="button">ذخیره فاصله</button><div class="setting-row"><span>آستانه تازگی</span><b id="stale-threshold-label">—</b></div><small class="hint">DATA_UPDATE_INTERVAL و MAX_STALE_HOURS در .env</small></article><article class="panel settings-card full"><span class="settings-icon">⌁</span><h3>منابع داده</h3><p>وضعیت اتصال و زمان آخرین داده را جداگانه ببین؛ قیمت دلار/تتر از Tabdeal و تاریخچه، اندیکاتورها و تحلیل از ره‌آورد۳۶۵ است.</p><div class="settings-source-list" id="settings-sources"></div></article><article class="panel settings-card full"><span class="settings-icon">ⓘ</span><h3>درباره دقت داده</h3><p>زمان آخرین مشاهده و زمان واکشی جدا ثبت می‌شوند. تحلیل‌ها از داده‌های رسمی و آخرین شاخص‌های منتشرشده در ره‌آورد۳۶۵ استفاده می‌کنند.</p><div class="source-inline-note">فهرست صندوق‌ها، طلا و تاریخچه، اندیکاتورها و تحلیل دلار از ره‌آورد۳۶۵ می‌آیند؛ قیمت فعلی دلار/تتر از Tabdeal است. شاخص DXY از Yahoo Finance دریافت می‌شود.</div></article></div>
@@ -180,6 +209,6 @@
       <footer class="page-footer"><span>AliVest</span><span>پشتیبان تصمیم‌گیری با داده‌های قابل ردیابی</span><span id="app-update-version">آپدیت ۴.۳</span></footer>
     </main>
   </div>
-  <script src="/static/app.js?v=stock-purchase-status-20261106-1"></script>
+  <script src="/static/app.js?v=tsetmc-tomorrow-forecast-20261220-1"></script>
 </body>
 </html>
