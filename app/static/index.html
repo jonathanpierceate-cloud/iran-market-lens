@@ -170,7 +170,7 @@
 
       <section class="view" id="view-forecast">
         <div class="page-heading">
-          <div><div class="eyebrow"><span class="eyebrow-line"></span>پیش‌بینی بازار فردا</div><h1>تحلیل جهت بازار بورس</h1><p>برآورد جلسهٔ بعد بر پایهٔ دادهٔ دیده‌بان TSETMC و فیلتر فشار تقاضا و عرضه در پایان معاملات.</p></div>
+          <div><div class="eyebrow"><span class="eyebrow-line"></span>پیش‌بینی بازار فردا</div><h1>تحلیل جهت بازار بورس</h1><p>برآورد جلسهٔ بعد بر پایهٔ آخرین دادهٔ دیده‌بان TSETMC و فیلتر فشار تقاضا و عرضه.</p></div>
           <div class="heading-actions"><span class="forecast-status" id="forecast-status">در انتظار دریافت داده از TSETMC</span><button class="button button-primary" id="forecast-refresh" type="button"><span>⟳</span> دریافت تازه‌ترین داده</button></div>
         </div>
         <div class="forecast-source-note">منبع: <a href="https://www.tsetmc.com/" target="_blank" rel="noopener noreferrer">TSETMC</a> · داده مستقیماً از دیده‌بان بازار دریافت می‌شود.</div>
@@ -192,7 +192,7 @@
           <section class="panel forecast-pressure-card demand"><div class="forecast-section-heading"><div><span class="panel-kicker">سمت تقاضا</span><h2>نمادهای دارای فشار خرید</h2></div><b id="forecast-demand-count">۰</b></div><div class="forecast-table-wrap" id="forecast-demand-table"><div class="empty-state compact">در انتظار داده</div></div></section>
           <section class="panel forecast-pressure-card supply"><div class="forecast-section-heading"><div><span class="panel-kicker">سمت عرضه</span><h2>نمادهای دارای فشار فروش</h2></div><b id="forecast-supply-count">۰</b></div><div class="forecast-table-wrap" id="forecast-supply-table"><div class="empty-state compact">در انتظار داده</div></div></section>
         </div>
-        <p class="forecast-disclaimer">این برآورد، فیلتر آماری بر اساس آخرین دادهٔ قابل‌دریافت بازار است؛ پیش‌بینی قطعی یا توصیهٔ خرید و فروش نیست. تأخیر منبع، صف‌های معاملاتی، تعطیلی بازار و تغییر شرایط در جلسهٔ بعد می‌تواند نتیجه را عوض کند.</p>
+        <p class="forecast-disclaimer">امتیاز سوگیری از ترکیب فیلتر فشار خرید/فروش (۴۵٪)، نسبت نمادهای مثبت به منفی (۳۵٪) و جریان خالص حقیقی (۲۰٪) به دست می‌آید؛ امتیاز، احتمال وقوع نیست. این برآورد بر اساس آخرین دادهٔ قابل‌دریافت بازار است و پیش‌بینی قطعی یا توصیهٔ خرید و فروش نیست. تأخیر منبع، صف‌های معاملاتی، تعطیلی بازار و تغییر شرایط در جلسهٔ بعد می‌تواند نتیجه را عوض کند.</p>
         <iframe id="tsetmc-forecast-feed" class="tsetmc-feed-frame" src="/static/tsetmc-feed.html" title="دریافت دادهٔ بازار از TSETMC" aria-hidden="true"></iframe>
       </section>
 
