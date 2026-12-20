@@ -4,7 +4,7 @@
   const horizonStorageKey = "alivest.investmentHorizon";
   let savedHorizon = "long";
   try { savedHorizon = localStorage.getItem(horizonStorageKey) === "short" ? "short" : "long"; } catch {}
-  const state = { summary: null, gold: null, gold18k: null, dollar: null, tepix: null, funds: [], stocks: [], stockScores: {}, watchlist: [], currentView: "overview", investmentHorizon: savedHorizon, watchlistRefreshTimer: null, watchlistRefreshSeconds: 900 };
+  const state = { summary: null, gold: null, gold18k: null, dollar: null, tepix: null, funds: [], stocks: [], stockScores: {}, watchlist: [], forecastData: null, forecastFrameReady: false, forecastFilters: { trades: 50, power: 1, volume: 1, gap: 1.5 }, currentView: "overview", investmentHorizon: savedHorizon, watchlistRefreshTimer: null, watchlistRefreshSeconds: 900 };
   const fundSortState = { key: "technical_score", direction: -1 };
   const stockSortState = { key: "technical_score", direction: -1 };
   let fundScoreFillRunning = false;
@@ -2248,9 +2248,158 @@
     }
   }
 
+  function forecastNumber(value) {
+    if (value == null || value === "") return 0;
+    const parsed = Number(String(value).replace(/,/g, ""));
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  function requestForecastFeed(command = "refresh") {
+    const frame = $("#tsetmc-forecast-feed");
+    if (!frame || !state.forecastFrameReady) return;
+    frame.contentWindow.postMessage({ channel: "alivest-tsetmc-forecast", command }, location.origin);
+    if (command === "refresh") $("#forecast-status").textContent = "در حال دریافت داده از TSETMC…";
+  }
+
+  function forecastRows(rows, kind) {
+    if (!rows.length) return `<div class="empty-state compact">نمادی با این شروط پیدا نشد.</div>`;
+    const values = rows.slice(0, 12).map((row) => {
+      const ratio = row.base > 0 ? row.volume / row.base : null;
+      const power = kind === "demand" ? row.power : row.sellerPower;
+      const tone = kind === "demand" ? "positive" : "negative";
+      return `<tr><td><strong>${esc(row.symbol)}</strong><small>${row.etf ? "ETF" : "سهام"}</small></td><td class="${tone}">${pct(row.lastPct)}</td><td>${num(power, 2)}</td><td>${ratio == null ? "—" : `${num(ratio, 2)}×`}</td><td>${nf.format(row.trades)}</td></tr>`;
+    }).join("");
+    return `<div class="table-scroll"><table class="forecast-table"><thead><tr><th>نماد</th><th>بازده آخرین</th><th>قدرت ${kind === "demand" ? "خریدار" : "فروشنده"}</th><th>حجم/مبنا</th><th>معامله</th></tr></thead><tbody>${values}</tbody></table></div>${rows.length > 12 ? `<small class="forecast-table-more">۱۲ نماد برتر از ${nf.format(rows.length)} مورد نمایش داده شده‌اند.</small>` : ""}`;
+  }
+
+  function renderForecast(data = state.forecastData) {
+    if (!data) return;
+    const primary = data.primary || {};
+    const watch = primary.watch || {};
+    const clientPayload = primary.clients || {};
+    const overview = primary.overview?.marketOverview || {};
+    const indexRows = primary.indexes?.indexB1 || [];
+    const rows = Array.isArray(watch.marketwatch) ? watch.marketwatch : [];
+    const clients = Array.isArray(clientPayload.clientTypeAllDto) ? clientPayload.clientTypeAllDto : [];
+    const clientMap = new Map(clients.map((row) => [String(row.insCode), row]));
+    const index = indexRows.find((row) => ["32097828799138957", "32097828820363860"].includes(String(row.insCode)));
+    const indexValue = forecastNumber(index?.xDrNivJIdx004 || index?.xDrNivIn || overview.indexLastValue) || null;
+    let indexPct = index ? forecastNumber(index.xVarIdxJRfV || index.xVarIdxPercent) : 0;
+    if (!index && indexValue && overview.indexChange) indexPct = forecastNumber(overview.indexChange) / (indexValue - forecastNumber(overview.indexChange)) * 100;
+    const records = rows.map((row) => {
+      const code = String(row.insCode || "");
+      const client = clientMap.get(code) || {};
+      const last = forecastNumber(row.pdv || row.pDrCotVal);
+      const close = forecastNumber(row.pcl || row.pClosing);
+      const yesterday = forecastNumber(row.py || row.priceYesterday);
+      const volume = forecastNumber(row.qtj || row.qTotTran5J);
+      const base = forecastNumber(row.bv || row.baseVol || row.qMv);
+      const trades = forecastNumber(row.ztt || row.zTotTran);
+      const buyVolume = forecastNumber(client.buy_I_Volume);
+      const sellVolume = forecastNumber(client.sell_I_Volume);
+      const buyCount = forecastNumber(client.buy_CountI);
+      const sellCount = forecastNumber(client.sell_CountI);
+      const buyAverage = buyCount ? buyVolume / buyCount : 0;
+      const sellAverage = sellCount ? sellVolume / sellCount : 0;
+      const power = sellAverage ? buyAverage / sellAverage : 0;
+      const sellerPower = buyAverage ? sellAverage / buyAverage : 0;
+      const lastPct = yesterday ? (last / yesterday - 1) * 100 : 0;
+      const closePct = yesterday ? (close / yesterday - 1) * 100 : 0;
+      const book = Array.isArray(row.blDs) ? row.blDs[0] || {} : {};
+      const upperLimit = forecastNumber(row.pMax);
+      const lowerLimit = forecastNumber(row.pMin);
+      const buyLocked = trades > 50 && base > 0 && volume >= base && power >= 1 && forecastNumber(book.qmd) > 0 && forecastNumber(book.qmo) === 0 && upperLimit > 0 && Math.abs(last - upperLimit) < 0.001;
+      const sellLocked = trades > 50 && sellerPower > 1 && forecastNumber(book.qmo) > 0 && forecastNumber(book.qmd) === 0 && lowerLimit > 0 && Math.abs(last - lowerLimit) < 0.001;
+      return { code, symbol: row.lva || row.lVal18AFC || code, etf: Number(row.yVal) === 305, yval: Number(row.yVal), last, close, volume, base, trades, power, sellerPower,
+        lastPct, closePct, buyPct: volume ? buyVolume / volume * 100 : 0, buyVolume, sellVolume, buyLocked, sellLocked };
+    }).filter((row) => [300, 303, 305].includes(row.yval) && row.last > 0);
+    const errors = Object.values(data.errors || {});
+    if (!records.length) {
+      $("#forecast-status").textContent = errors.length ? `دادهٔ TSETMC دریافت نشد · ${errors.join("، ")}` : "دیده‌بان TSETMC هنوز دادهٔ نمادها را برنگردانده است.";
+      $("#forecast-outlook").className = "panel forecast-outlook neutral";
+      $("#forecast-outlook").innerHTML = `<div class="forecast-outlook-mark">…</div><div><span class="panel-kicker">دادهٔ بازار</span><h2>دادهٔ کافی برای برآورد نیست</h2><p>دسترسی مرورگر به cdn.tsetmc.com را بررسی کنید و دوباره داده را دریافت کنید.</p></div>`;
+      $("#forecast-demand-count").textContent = "۰";
+      $("#forecast-supply-count").textContent = "۰";
+      $("#forecast-demand-table").innerHTML = `<div class="empty-state compact">دادهٔ دیده‌بان در دسترس نیست.</div>`;
+      $("#forecast-supply-table").innerHTML = `<div class="empty-state compact">دادهٔ دیده‌بان در دسترس نیست.</div>`;
+      return;
+    }
+    const filters = state.forecastFilters;
+    const demand = records.filter((row) => row.trades >= filters.trades && row.base > 0 && row.volume / row.base >= filters.volume &&
+      ((row.lastPct - row.closePct) >= filters.gap || row.buyLocked) && row.power >= filters.power)
+      .sort((a, b) => (b.power * 10 + (b.lastPct - b.closePct) * 3 + (b.volume / b.base)) - (a.power * 10 + (a.lastPct - a.closePct) * 3 + (a.volume / a.base)));
+    const supply = records.filter((row) => row.trades >= filters.trades &&
+      ((row.closePct - row.lastPct) >= filters.gap || row.sellLocked) && row.sellerPower >= filters.power)
+      .sort((a, b) => (b.sellerPower * 10 + (b.closePct - b.lastPct) * 3) - (a.sellerPower * 10 + (a.closePct - a.lastPct) * 3));
+    const active = records.filter((row) => row.volume > 0).length;
+    const advances = records.filter((row) => row.closePct > 0).length;
+    const declines = records.filter((row) => row.closePct < 0).length;
+    const netFlow = records.reduce((sum, row) => sum + (row.buyVolume - row.sellVolume) * row.last / 10, 0);
+    const summary = $("#forecast-summary");
+    summary.innerHTML = [
+      ["شاخص کل", indexValue == null ? "—" : nf.format(indexValue)],
+      ["تغییر شاخص امروز", indexValue == null ? "—" : pct(indexPct)],
+      ["نمادهای فعال", nf.format(active)],
+      ["زمان دریافت", data.fetched_at ? dates.format(new Date(data.fetched_at)) : "—"],
+    ].map(([label, value]) => `<article class="forecast-stat"><span>${label}</span><b>${value}</b></article>`).join("");
+    const difference = demand.length - supply.length;
+    const direction = difference > 0 ? "bullish" : difference < 0 ? "bearish" : "neutral";
+    const title = difference > 0 ? "گرایش صعودی؛ فشار تقاضا بیشتر است" : difference < 0 ? "گرایش نزولی؛ فشار عرضه بیشتر است" : "بازار متعادل؛ فشار خرید و فروش برابر است";
+    const flowText = `خالص خرید حقیقی برآوردی: ${netFlow >= 0 ? "+" : ""}${nf.format(netFlow / 1_000_000_000)} میلیارد تومان`;
+    const marketDate = overview.marketActivityDEven ? String(overview.marketActivityDEven) : "آخرین جلسهٔ ثبت‌شده";
+    $("#forecast-outlook").className = `panel forecast-outlook ${direction}`;
+    $("#forecast-outlook").innerHTML = `<div class="forecast-outlook-mark">${direction === "bullish" ? "↗" : direction === "bearish" ? "↘" : "↔"}</div><div><span class="panel-kicker">برآورد جلسهٔ بعد · ${esc(marketDate)}</span><h2>${title}</h2><p>فشار تقاضا در ${nf.format(demand.length)} نماد و فشار عرضه در ${nf.format(supply.length)} نماد دیده شد؛ ${flowText}. ${nf.format(advances)} نماد مثبت و ${nf.format(declines)} نماد منفی بسته شدند.</p></div>`;
+    $("#forecast-demand-count").textContent = nf.format(demand.length);
+    $("#forecast-supply-count").textContent = nf.format(supply.length);
+    $("#forecast-demand-table").innerHTML = forecastRows(demand, "demand");
+    $("#forecast-supply-table").innerHTML = forecastRows(supply, "supply");
+    $("#forecast-status").textContent = errors.length ? `دریافت ناقص · ${errors.join("، ")}` : `داده دریافت شد · ${nf.format(records.length)} نماد · ${data.fetched_at ? dates.format(new Date(data.fetched_at)) : ""}`;
+  }
+
+  function applyForecastFilters() {
+    const read = (id, fallback) => {
+      const value = Number($(id)?.value);
+      return Number.isFinite(value) && value >= 0 ? value : fallback;
+    };
+    state.forecastFilters = {
+      trades: Math.max(1, read("#forecast-min-trades", 50)),
+      power: read("#forecast-min-power", 1),
+      volume: read("#forecast-min-volume", 1),
+      gap: read("#forecast-min-gap", 1.5),
+    };
+    renderForecast();
+  }
+
+  const forecastFrame = $("#tsetmc-forecast-feed");
+  forecastFrame?.addEventListener("load", () => {
+    state.forecastFrameReady = true;
+    if (state.currentView === "forecast") requestForecastFeed("refresh");
+  });
+  window.addEventListener("message", (event) => {
+    if (event.origin !== location.origin || event.source !== forecastFrame?.contentWindow) return;
+    if (event.data?.channel !== "alivest-tsetmc-forecast") return;
+    if (event.data.type === "ready") {
+      state.forecastFrameReady = true;
+      if (state.currentView === "forecast") requestForecastFeed("refresh");
+    } else if (event.data.type === "data") {
+      state.forecastData = event.data.payload;
+      renderForecast();
+    }
+  });
+  $("#forecast-refresh")?.addEventListener("click", () => requestForecastFeed("refresh"));
+  ["#forecast-min-trades", "#forecast-min-power", "#forecast-min-volume", "#forecast-min-gap"].forEach((selector) => $(selector)?.addEventListener("input", applyForecastFilters));
+  $("#forecast-reset")?.addEventListener("click", () => {
+    $("#forecast-min-trades").value = "50";
+    $("#forecast-min-power").value = "1";
+    $("#forecast-min-volume").value = "1";
+    $("#forecast-min-gap").value = "1.5";
+    applyForecastFilters();
+  });
+
   async function openView(name, options = {}) {
     if (!$("#view-" + name)) return;
     const previousView = state.currentView;
+    if (previousView === "forecast" && name !== "forecast") requestForecastFeed("stop");
     if (previousView === "funds" && name !== "funds") {
       fundScoreGeneration += 1;
       fundNavGeneration += 1;
@@ -2265,6 +2414,10 @@
     $$(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
     const title = ({ overview: "داشبورد", funds: "صندوق‌ها", stocks: "سهام", watchlist: "دیده‌بان", settings: "تنظیمات", admin: "وضعیت سامانه" })[name] || "داشبورد";
     $("#crumb-current").textContent = title;
+    if (name === "forecast") {
+      $("#crumb-current").textContent = "پیش‌بینی";
+      requestForecastFeed("refresh");
+    }
     if (name === "funds" && !options.skipLoad) await loadFunds({ forceNav: true });
     if (name === "stocks" && !options.skipLoad) await loadStocks();
     if (name === "watchlist") await loadWatchlist();
@@ -2286,6 +2439,7 @@
       else if (state.currentView === "funds") await loadFunds({ forceNav: true });
       else if (state.currentView === "stocks") await loadStocks();
       else if (state.currentView === "watchlist") await loadWatchlist();
+      else if (state.currentView === "forecast") requestForecastFeed("refresh");
     } catch (err) { toast(`همگام‌سازی کامل نشد: ${err.message}`, true); }
     finally { buttons.forEach((b) => { b.disabled = false; b.classList.remove("spinning"); }); }
   }
