@@ -2256,7 +2256,7 @@
 
   function requestForecastFeed(command = "refresh") {
     const frame = $("#tsetmc-forecast-feed");
-    if (!frame || !state.forecastFrameReady) return;
+    if (!frame) return;
     frame.contentWindow.postMessage({ channel: "alivest-tsetmc-forecast", command }, location.origin);
     if (command === "refresh") $("#forecast-status").textContent = "در حال دریافت داده از TSETMC…";
   }
