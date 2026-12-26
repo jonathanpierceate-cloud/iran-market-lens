@@ -25,7 +25,7 @@ from .config import (MAX_STALE_HOURS, RAHAVARD_GOLD_18K_PAGE_URL,
                      RAHAVARD_ETF_FUNDS_URL, RAHAVARD_GOLD_PAGE_URL,
                      RAHAVARD_LIGHT_BARS_URL,
                      RAHAVARD_USDT_PAGE_URL,
-                     NOBITEX_USDT_PAGE_URL,
+                     NOBITEX_USDT_PAGE_URL, TABDEAL_USDT_PAGE_URL,
                      REFRESH_INTERVAL_SECONDS, ROOT)
 from .db import db, utc_now
 from .fund_scoring import FUND_TYPE_BY_CATEGORY_ID, FUND_TYPE_LABELS, resolve_fund_type
@@ -190,8 +190,23 @@ def _refresh_interval() -> int:
 def _market_quote(symbol: str, horizon: str = "long") -> dict[str, Any]:
     is_usd_quote = symbol == "USD_IR_FREE"
     bars = _market_history(symbol, 10000)
-    quote_bars = db.history(symbol, 10, source="Nobitex") if is_usd_quote else bars
-    quote_bar = quote_bars[-1] if quote_bars else (bars[-1] if bars and not is_usd_quote else None)
+    source_map = _source_map()
+    if is_usd_quote:
+        nobitex_bars = db.history(symbol, 10, source="Nobitex")
+        tabdeal_bars = db.history(symbol, 10, source="Tabdeal")
+        candidates = [("Nobitex", "nobitex_usdt", nobitex_bars),
+                      ("Tabdeal", "tabdeal_usdt", tabdeal_bars)]
+        available = [(provider, key, rows[-1]) for provider, key, rows in candidates if rows]
+        healthy = [item for item in available if source_map.get(item[1], {}).get("status") != "failed"]
+        chosen = next((item for item in healthy if item[0] == "Nobitex"), None)
+        if chosen is None and healthy:
+            chosen = max(healthy, key=lambda item: item[2].get("timestamp") or "")
+        if chosen is None and available:
+            chosen = max(available, key=lambda item: item[2].get("timestamp") or "")
+        quote_provider, source_key, quote_bar = chosen if chosen else ("Nobitex", "nobitex_usdt", None)
+    else:
+        quote_bar = bars[-1] if bars else None
+        quote_provider = quote_bar.get("source") if quote_bar else None
     history_latest = bars[-1] if bars else None
     with db.connect() as conn:
         asset = conn.execute("SELECT * FROM assets WHERE symbol=?", (symbol,)).fetchone()
@@ -207,10 +222,12 @@ def _market_quote(symbol: str, horizon: str = "long") -> dict[str, Any]:
     if data is None:
         raise HTTPException(status_code=404, detail="دارایی پیدا نشد")
     display_name = asset_defaults.get(symbol, {}).get("name") or data["name"]
-    source_url = NOBITEX_USDT_PAGE_URL if is_usd_quote else data.get("source_url")
-    source_key = {"GOLD": "rahavard_gold", "GOLD_18K": "rahavard_gold_18k", "DXY": "yahoo_dxy",
-                  "USD_IR_FREE": "nobitex_usdt", "TEPIX": "rahavard_tepix"}.get(symbol)
-    quote_source = _source_map().get(source_key) if source_key else None
+    source_url = (((quote_bar or {}).get("source_url"))
+                  or (TABDEAL_USDT_PAGE_URL if quote_provider == "Tabdeal" else NOBITEX_USDT_PAGE_URL)
+                  if is_usd_quote else data.get("source_url"))
+    source_key = source_key if is_usd_quote else {"GOLD": "rahavard_gold", "GOLD_18K": "rahavard_gold_18k", "DXY": "yahoo_dxy",
+                                                   "TEPIX": "rahavard_tepix"}.get(symbol)
+    quote_source = source_map.get(source_key) if source_key else None
     analysis_source_key = "nobitex_usdt" if is_usd_quote else source_key
     analysis_source = _source_map().get(analysis_source_key) if analysis_source_key else None
     analysis_bars = bars
@@ -258,7 +275,8 @@ def _market_quote(symbol: str, horizon: str = "long") -> dict[str, Any]:
         "low": quote_bar.get("low") if quote_bar else None,
         "volume": quote_bar.get("volume") if quote_bar else None,
         "history": bars, "returns": returns,
-        "source": "Nobitex" if is_usd_quote and price is not None else (quote_bar.get("source") if quote_bar else data.get("source")),
+        "source": (quote_bar.get("source") if is_usd_quote and quote_bar else
+                   "Nobitex" if is_usd_quote else (quote_bar.get("source") if quote_bar else data.get("source"))),
         "source_url": source_url, "data_timestamp": observed_timestamp,
         "fetched_at": quote_bar.get("fetched_at") if quote_bar else None,
         "stale": bool(price_stale), "status": status,
