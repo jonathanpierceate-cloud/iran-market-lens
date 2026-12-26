@@ -22,7 +22,8 @@ from .config import (HTTP_TIMEOUT_SECONDS, NEWS_RSS_URLS,
                      RAHAVARD_PUBLIC_BARS_URL,
                      RAHAVARD_USDT_ASSET_ID,
                      RAHAVARD_USDT_PAGE_URL, TABDEAL_TRADES_URL,
-                     TABDEAL_USDT_PAGE_URL)
+                     TABDEAL_USDT_PAGE_URL, NOBITEX_USDT_PAGE_URL,
+                     NOBITEX_USDT_STATS_URL)
 from .db import db, utc_now
 
 YAHOO_CHART = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
@@ -294,6 +295,19 @@ def tabdeal_usdt_quote() -> dict[str, Any]:
     timestamp = datetime.fromtimestamp(stamp / 1000, timezone.utc).isoformat(timespec="seconds")
     return {"timestamp": timestamp, "fetched_at": utc_now(), "open": None,
             "high": None, "low": None, "close": price, "volume": None}
+
+
+def nobitex_usdt_quote() -> dict[str, Any]:
+    """Return Nobitex's latest public USDT/RLS price, stored by the app in toman."""
+    payload = _json(NOBITEX_USDT_STATS_URL, referer=NOBITEX_USDT_PAGE_URL)
+    stats = payload.get("stats") if isinstance(payload, dict) else None
+    market = stats.get("usdt-rls") if isinstance(stats, dict) else None
+    price_rial = _num(market.get("latest")) if isinstance(market, dict) else None
+    if price_rial is None or price_rial <= 0:
+        raise SourceError("Nobitex returned no valid USDT/RLS latest price")
+    fetched_at = utc_now()
+    return {"timestamp": fetched_at, "fetched_at": fetched_at, "open": None,
+            "high": None, "low": None, "close": price_rial / 10, "volume": None}
 
 
 def tabdeal_usdt_history(limit: int = 2500) -> list[dict[str, Any]]:
@@ -613,8 +627,8 @@ async def refresh_all() -> dict[str, Any]:
         return (len(bars), observed,
                 {"status": "stale", "message": "آخرین مشاهدهٔ دلار به تومان از آستانه تازگی عبور کرده است"} if stale else {})
 
-    def apply_tabdeal_usdt(result):
-        db.save_price_observation("USD_IR_FREE", "Tabdeal", TABDEAL_USDT_PAGE_URL, result)
+    def apply_nobitex_usdt(result):
+        db.save_price_observation("USD_IR_FREE", "Nobitex", NOBITEX_USDT_PAGE_URL, result)
         return 1, result["timestamp"]
 
     def apply_tepix(result):
@@ -674,8 +688,8 @@ async def refresh_all() -> dict[str, Any]:
                    lambda: yahoo_history("DX-Y.NYB"), apply_dxy),
         run_source("rahavard_usdt", "تاریخچهٔ دلار / ره‌آورد۳۶۵", RAHAVARD_USDT_PAGE_URL,
                    rahavard_usdt_history, apply_usd),
-        run_source("tabdeal_usdt", "قیمت دلار / تتر · Tabdeal", TABDEAL_USDT_PAGE_URL,
-                   tabdeal_usdt_quote, apply_tabdeal_usdt),
+        run_source("nobitex_usdt", "قیمت دلار / تتر · Nobitex", NOBITEX_USDT_PAGE_URL,
+                   nobitex_usdt_quote, apply_nobitex_usdt),
         run_source("rahavard_tepix", "شاخص کل بورس / ره‌آورد۳۶۵", RAHAVARD_TEPIX_PAGE_URL,
                    lambda: rahavard_light_market_history(
                        f"exchange.index:{RAHAVARD_TEPIX_INDEX_ID}:real_close",
