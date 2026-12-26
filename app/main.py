@@ -195,7 +195,8 @@ def _market_quote(symbol: str, horizon: str = "long") -> dict[str, Any]:
         nobitex_bars = db.history(symbol, 10, source="Nobitex")
         tabdeal_bars = db.history(symbol, 10, source="Tabdeal")
         candidates = [("Nobitex", "nobitex_usdt", nobitex_bars),
-                      ("Tabdeal", "tabdeal_usdt", tabdeal_bars)]
+                      ("Tabdeal", "tabdeal_usdt", tabdeal_bars),
+                      ("Rahavard365", "rahavard_usdt", bars)]
         available = [(provider, key, rows[-1]) for provider, key, rows in candidates if rows]
         healthy = [item for item in available if source_map.get(item[1], {}).get("status") != "failed"]
         chosen = next((item for item in healthy if item[0] == "Nobitex"), None)
@@ -204,6 +205,12 @@ def _market_quote(symbol: str, horizon: str = "long") -> dict[str, Any]:
         if chosen is None and available:
             chosen = max(available, key=lambda item: item[2].get("timestamp") or "")
         quote_provider, source_key, quote_bar = chosen if chosen else ("Nobitex", "nobitex_usdt", None)
+        if quote_provider == "Rahavard365" and quote_bar:
+            quote_bar = {**quote_bar, **{
+                field: quote_bar[field] / 10
+                for field in ("open", "high", "low", "close")
+                if quote_bar.get(field) is not None
+            }}
     else:
         quote_bar = bars[-1] if bars else None
         quote_provider = quote_bar.get("source") if quote_bar else None
