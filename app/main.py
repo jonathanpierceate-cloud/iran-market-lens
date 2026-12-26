@@ -25,7 +25,7 @@ from .config import (MAX_STALE_HOURS, RAHAVARD_GOLD_18K_PAGE_URL,
                      RAHAVARD_ETF_FUNDS_URL, RAHAVARD_GOLD_PAGE_URL,
                      RAHAVARD_LIGHT_BARS_URL,
                      RAHAVARD_USDT_PAGE_URL,
-                     TABDEAL_USDT_PAGE_URL,
+                     NOBITEX_USDT_PAGE_URL,
                      REFRESH_INTERVAL_SECONDS, ROOT)
 from .db import db, utc_now
 from .fund_scoring import FUND_TYPE_BY_CATEGORY_ID, FUND_TYPE_LABELS, resolve_fund_type
@@ -190,7 +190,7 @@ def _refresh_interval() -> int:
 def _market_quote(symbol: str, horizon: str = "long") -> dict[str, Any]:
     is_usd_quote = symbol == "USD_IR_FREE"
     bars = _market_history(symbol, 10000)
-    quote_bars = db.history(symbol, 10, source="Tabdeal") if is_usd_quote else bars
+    quote_bars = db.history(symbol, 10, source="Nobitex") if is_usd_quote else bars
     quote_bar = quote_bars[-1] if quote_bars else (bars[-1] if bars and not is_usd_quote else None)
     history_latest = bars[-1] if bars else None
     with db.connect() as conn:
@@ -198,7 +198,7 @@ def _market_quote(symbol: str, horizon: str = "long") -> dict[str, Any]:
     asset_defaults = {
         "GOLD": {"name": "طلای جهانی", "source": "Rahavard365", "source_url": RAHAVARD_GOLD_PAGE_URL},
         "GOLD_18K": {"name": "طلای ۱۸ عیار", "source": "Rahavard365", "source_url": RAHAVARD_GOLD_18K_PAGE_URL},
-        "USD_IR_FREE": {"name": "دلار", "source": "Tabdeal", "source_url": TABDEAL_USDT_PAGE_URL},
+        "USD_IR_FREE": {"name": "دلار / تتر", "source": "Nobitex", "source_url": NOBITEX_USDT_PAGE_URL},
         "TEPIX": {"name": "شاخص کل بورس", "source": "Rahavard365", "source_url": RAHAVARD_TEPIX_PAGE_URL},
     }
     data = dict(asset) if asset else asset_defaults.get(symbol)
@@ -207,11 +207,11 @@ def _market_quote(symbol: str, horizon: str = "long") -> dict[str, Any]:
     if data is None:
         raise HTTPException(status_code=404, detail="دارایی پیدا نشد")
     display_name = asset_defaults.get(symbol, {}).get("name") or data["name"]
-    source_url = TABDEAL_USDT_PAGE_URL if is_usd_quote else data.get("source_url")
+    source_url = NOBITEX_USDT_PAGE_URL if is_usd_quote else data.get("source_url")
     source_key = {"GOLD": "rahavard_gold", "GOLD_18K": "rahavard_gold_18k", "DXY": "yahoo_dxy",
-                  "USD_IR_FREE": "tabdeal_usdt", "TEPIX": "rahavard_tepix"}.get(symbol)
+                  "USD_IR_FREE": "nobitex_usdt", "TEPIX": "rahavard_tepix"}.get(symbol)
     quote_source = _source_map().get(source_key) if source_key else None
-    analysis_source_key = "tabdeal_usdt" if is_usd_quote else source_key
+    analysis_source_key = "nobitex_usdt" if is_usd_quote else source_key
     analysis_source = _source_map().get(analysis_source_key) if analysis_source_key else None
     analysis_bars = bars
     chart_analysis_status = None
@@ -230,7 +230,7 @@ def _market_quote(symbol: str, horizon: str = "long") -> dict[str, Any]:
     for label, periods in [("daily", 1), ("weekly", 5), ("monthly", 21), ("three_month", 63), ("six_month", 126), ("one_year", 252)]:
         baseline = bars[-periods-1].get("close") if len(bars) > periods else None
         if is_usd_quote and baseline:
-            # Tabdeal quotes toman; Rahavard's dollar candles are stored in rial.
+            # Nobitex quotes are normalized to toman; Rahavard's dollar candles are stored in rial.
             baseline /= 10
         returns[label] = round((price / baseline - 1) * 100, 3) if price is not None and baseline else None
 
@@ -258,7 +258,7 @@ def _market_quote(symbol: str, horizon: str = "long") -> dict[str, Any]:
         "low": quote_bar.get("low") if quote_bar else None,
         "volume": quote_bar.get("volume") if quote_bar else None,
         "history": bars, "returns": returns,
-        "source": "Tabdeal" if is_usd_quote and price is not None else (quote_bar.get("source") if quote_bar else data.get("source")),
+        "source": "Nobitex" if is_usd_quote and price is not None else (quote_bar.get("source") if quote_bar else data.get("source")),
         "source_url": source_url, "data_timestamp": observed_timestamp,
         "fetched_at": quote_bar.get("fetched_at") if quote_bar else None,
         "stale": bool(price_stale), "status": status,
@@ -395,7 +395,7 @@ async def lifespan(_: FastAPI):
         ("rahavard_gold", "طلای جهانی / ره‌آورد۳۶۵", RAHAVARD_GOLD_PAGE_URL),
         ("rahavard_gold_18k", "طلای ۱۸ عیار / ره‌آورد۳۶۵", RAHAVARD_GOLD_18K_PAGE_URL),
         ("rahavard_usdt", "تاریخچهٔ دلار / ره‌آورد۳۶۵", RAHAVARD_USDT_PAGE_URL),
-        ("tabdeal_usdt", "قیمت دلار / تتر · Tabdeal", TABDEAL_USDT_PAGE_URL),
+        ("nobitex_usdt", "قیمت دلار / تتر · Nobitex", NOBITEX_USDT_PAGE_URL),
         ("rahavard_tepix", "شاخص کل بورس / ره‌آورد۳۶۵", RAHAVARD_TEPIX_PAGE_URL),
         ("yahoo_dxy", "شاخص دلار آمریکا", "https://finance.yahoo.com/quote/DX-Y.NYB/"),
         ("rahavard_funds", "صندوق‌های قابل معامله / ره‌آورد۳۶۵", RAHAVARD_ETF_FUNDS_URL),
@@ -513,7 +513,7 @@ def _gold18k_valuation(gold_quote: dict[str, Any], dollar_quote: dict[str, Any],
     if gold_usd_per_ounce is None or usdt_toman is None or rahavard_irr_per_gram is None:
         return valuation
 
-    # Tabdeal quotes USDT in toman; the Rahavard 18K gold feed is in rial.
+    # The USDT quote is in toman; the Rahavard 18K gold feed is in rial.
     theoretical = gold_usd_per_ounce * usdt_toman * 10 * 0.75 / 31.1034768
     bubble = rahavard_irr_per_gram - theoretical
     valuation.update({
