@@ -81,3 +81,8 @@ TABDEAL_TRADES_URL = os.getenv(
     "TABDEAL_TRADES_URL", "https://api1.tabdeal.org/r/api/v1/trades"
 )
 TABDEAL_USDT_PAGE_URL = "https://tabdeal.org/usdt-price"
+NOBITEX_USDT_PAGE_URL = "https://nobitex.ir/price/usdt/"
+NOBITEX_USDT_STATS_URL = os.getenv(
+    "NOBITEX_USDT_STATS_URL",
+    "https://api.nobitex.ir/market/stats?srcCurrency=usdt&dstCurrency=rls",
+)
