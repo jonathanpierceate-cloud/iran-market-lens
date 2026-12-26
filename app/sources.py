@@ -631,6 +631,10 @@ async def refresh_all() -> dict[str, Any]:
         db.save_price_observation("USD_IR_FREE", "Nobitex", NOBITEX_USDT_PAGE_URL, result)
         return 1, result["timestamp"]
 
+    def apply_tabdeal_usdt(result):
+        db.save_price_observation("USD_IR_FREE", "Tabdeal", TABDEAL_USDT_PAGE_URL, result)
+        return 1, result["timestamp"]
+
     def apply_tepix(result):
         bars = result
         db.save_bars("TEPIX", "شاخص کل بورس", "index", "POINT", "واحد",
@@ -690,6 +694,8 @@ async def refresh_all() -> dict[str, Any]:
                    rahavard_usdt_history, apply_usd),
         run_source("nobitex_usdt", "قیمت دلار / تتر · Nobitex", NOBITEX_USDT_PAGE_URL,
                    nobitex_usdt_quote, apply_nobitex_usdt),
+        run_source("tabdeal_usdt", "قیمت دلار / تتر · Tabdeal", TABDEAL_USDT_PAGE_URL,
+                   tabdeal_usdt_quote, apply_tabdeal_usdt),
         run_source("rahavard_tepix", "شاخص کل بورس / ره‌آورد۳۶۵", RAHAVARD_TEPIX_PAGE_URL,
                    lambda: rahavard_light_market_history(
                        f"exchange.index:{RAHAVARD_TEPIX_INDEX_ID}:real_close",
